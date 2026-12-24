@@ -71,9 +71,11 @@ jobs:
           fi
           export ANDROID_SDK_ROOT="$SDK_ROOT"
           export ANDROID_HOME="$SDK_ROOT"
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
-            "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" >/dev/null
+          SM="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$SM" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          (yes || true) | "$SM" --sdk_root="$SDK_ROOT" \
+            "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" >/dev/null || {
+              echo "sdkmanager install failed"; ls "$SDK_ROOT/platforms" 2>/dev/null; exit 1; }
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
 
