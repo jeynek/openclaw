@@ -71,7 +71,8 @@ export class CodexServerRequests {
       return;
     }
     const dynamicTool = request.method === "item/tool/call";
-    if (dynamicTool && isDeepStrictEqual(this.active.get(request.id)?.toolRequest, request)) {
+    const previous = this.active.get(request.id);
+    if (dynamicTool && isDeepStrictEqual(previous?.toolRequest, request)) {
       return;
     }
     const controller = new AbortController();
@@ -81,6 +82,9 @@ export class CodexServerRequests {
       toolRequest: dynamicTool ? request : undefined,
     };
     this.active.set(request.id, entry);
+    if (previous?.toolRequest) {
+      previous.controller.abort(new CodexServerRequestResolvedError());
+    }
     const deadline = createDeferred<JsonValue | undefined>();
     const onAbort = () => deadline.resolve(undefined);
     controller.signal.addEventListener("abort", onAbort, { once: true });

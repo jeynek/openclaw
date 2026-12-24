@@ -26,7 +26,7 @@ describe("Codex inbound request lifetime", () => {
       const audio = { type: "inputAudio", audioUrl: "data:audio/wav;base64,AAAA" };
       const text = { type: "inputText", text: "Read audio" };
       const handler = vi
-        .fn<() => JsonValue>()
+        .fn<(request: unknown, signal?: AbortSignal) => JsonValue>()
         .mockReturnValueOnce({ success: true, contentItems: [audio] })
         .mockReturnValue({ success: true, contentItems: [text] });
       harness.client.addRequestHandler(handler);
@@ -49,6 +49,7 @@ describe("Codex inbound request lifetime", () => {
         { id: 7, result: { success: true, contentItems: [reply === "inputAudio" ? audio : text] } },
       ]);
       expect(handler).toHaveBeenCalledTimes(calls);
+      expect(handler.mock.calls[0]?.[1]?.aborted).toBe(calls === 2);
     },
   );
 

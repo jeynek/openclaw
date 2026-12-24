@@ -218,6 +218,14 @@ it("omits unverified recordings and counts submitted and parallel audio against 
   expect(second).toMatchObject({ type: "inputText", text: expect.stringContaining("limit") });
 });
 
+it("keeps explicit exclusions during audio-capable memory flushes", async () => {
+  params.trigger = "memory";
+  params.memoryFlushWritePath = "memory/2026-05-22.md";
+  await bindProductionCodexHostCapabilities(params, hostCapabilityClosers, true);
+  const tools = await buildTools({ pluginConfig: { codexDynamicToolsExclude: ["read"] } });
+  expect(tools.map((tool) => tool.name)).toEqual(["write"]);
+});
+
 it("delivers a native read clip once without exposing audio to middleware or accepting a replacement", async () => {
   const wav = Buffer.from(
     "524946462800000057415645666d74201000000001000100803e0000007d000002001000646174610400000001000200",

@@ -206,6 +206,12 @@ console.log("headless-read-ok");`,
     streaming.writeUInt32LE(0xffffffff, 4);
     streaming.writeUInt32LE(0xffffffff, 40);
     for (const bytes of [
+      Buffer.from(
+        "524946463000000057415645666d74201000000001000100401f0000803e0000020010006661637404000000010000006461746100000000",
+        "hex",
+      ),
+      Buffer.from("Creative Voice File\x1a\x1a\x00"),
+      Buffer.from("Extended Module: track\x00"),
       streaming,
       Buffer.from("524946460e0000005741564564617461020000000000", "hex"),
       Buffer.from("caff\x00\x01\x00\x00desc"),

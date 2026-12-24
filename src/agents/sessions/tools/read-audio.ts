@@ -9,11 +9,26 @@ export async function classifyReadAttachment(buffer: Buffer) {
     attachment.class === "audio" &&
     attachment.mime !== "audio/wav" &&
     (buffer[0] ?? 0) < 128 &&
-    !buffer.subarray(0, 16).some((byte) => byte < 32 && byte !== 9 && byte !== 10 && byte !== 13)
+    !buffer.subarray(0, 512).some((byte) => byte < 32 && byte !== 9 && byte !== 10 && byte !== 13)
   ) {
     return undefined;
   }
   return attachment;
+}
+
+function hasWaveData(buffer: Buffer) {
+  const end = buffer.readUInt32LE(4) + 8;
+  if (end > buffer.length) {
+    return false;
+  }
+  for (let offset = 12; offset + 8 <= end;) {
+    const size = buffer.readUInt32LE(offset + 4);
+    if (buffer.toString("latin1", offset, offset + 4) === "data") {
+      return size > 0 && offset + 8 + size <= end;
+    }
+    offset += 8 + size + (size & 1);
+  }
+  return false;
 }
 
 export async function hasAudioSamples(buffer: Buffer, mimeType: "audio/wav" | "audio/mpeg") {
@@ -29,7 +44,7 @@ export async function hasAudioSamples(buffer: Buffer, mimeType: "audio/wav" | "a
     }
     return (
       format.container === "WAVE" &&
-      buffer.readUInt32LE(4) + 8 <= buffer.length &&
+      hasWaveData(buffer) &&
       Number.isFinite(format.numberOfSamples) &&
       (format.numberOfSamples ?? 0) >= 1 &&
       (format.sampleRate ?? 0) > 0 &&

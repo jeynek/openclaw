@@ -325,12 +325,13 @@ export async function buildDynamicTools(
         read.catalogMode = "direct-only";
       }
     }
+    const memoryFlush = isCodexMemoryFlushRun(params);
     const normallyProfiledTools = filterCodexDynamicTools(readableAllTools, input.pluginConfig, {
       disabledNativeSurface:
-        input.nativeToolSurfaceEnabled === false
+        memoryFlush || input.nativeToolSurfaceEnabled === false
           ? {
               preserveShell:
-                !isCodexMemoryFlushRun(params) &&
+                !memoryFlush &&
                 input.sandbox?.enabled !== true &&
                 nativeExecutionPolicy.effectiveExecHost !== "node",
             }
@@ -348,8 +349,8 @@ export async function buildDynamicTools(
       ? [systemAgentTool, ...normallyProfiledTools.filter((tool) => tool.name !== "openclaw")]
       : normallyProfiledTools;
     const codexFilteredTools = await addShellDynamicTools(
-      isCodexMemoryFlushRun(params)
-        ? readableAllTools.filter((tool) =>
+      memoryFlush
+        ? normallyProfiledTools.filter((tool) =>
             CODEX_MEMORY_FLUSH_DYNAMIC_TOOL_ALLOW.has(normalizeCodexDynamicToolName(tool.name)),
           )
         : profileFilteredTools,
