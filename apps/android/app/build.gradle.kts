@@ -377,7 +377,7 @@ android {
 
   defaultConfig {
     applicationId = openClawAndroidApplicationId
-    minSdk = 31
+    minSdk = 30
     targetSdk = 36
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     versionCode = openClawAndroidVersionCode
@@ -420,9 +420,6 @@ android {
       }
       isMinifyEnabled = true
       isShrinkResources = true
-      ndk {
-        debugSymbolLevel = "SYMBOL_TABLE"
-      }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
     debug {

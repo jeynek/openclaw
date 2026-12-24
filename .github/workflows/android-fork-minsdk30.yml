@@ -1,0 +1,104 @@
+name: Fork Android APK (minSdk 30)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Version name suffix (e.g. 2026.12.100.minsdk30)"
+        required: false
+        default: "2026.12.100.minsdk30"
+      version_code:
+        description: "versionCode (integer)"
+        required: false
+        default: "2026121001"
+      flavor:
+        description: "thirdParty (sideload) or play"
+        required: false
+        default: "thirdParty"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.24.0"
+
+      - name: Enable pnpm
+        run: |
+          set -euo pipefail
+          corepack enable
+          corepack prepare pnpm@12.15.0 --activate || npm install -g pnpm@12.15.0
+          pnpm --version
+
+      - name: Install workspace deps (for android generators)
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile --ignore-scripts --config.engine-strict=false
+
+      - name: Build native generators (mermaid + gateway protocol)
+        run: |
+          set -euo pipefail
+          pnpm --dir packages/mermaid-renderer build || echo "mermaid build skipped"
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Android SDK
+        run: |
+          set -euo pipefail
+          SDK_ROOT="$HOME/android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fsSL --connect-timeout 10 --max-time 300 \
+              https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip \
+              -o /tmp/cmdline-tools.zip
+            unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
+            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+          fi
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export ANDROID_HOME="$SDK_ROOT"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
+            "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" >/dev/null
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Build APK (play debug, minSdk 30)
+        env:
+          OPENCLAW_ANDROID_VERSION_NAME: ${{ inputs.version_name }}
+          OPENCLAW_ANDROID_VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          cd apps/android
+          ./gradlew --no-daemon --stacktrace \
+            -POPENCLAW_ANDROID_VERSION_NAME="$OPENCLAW_ANDROID_VERSION_NAME" \
+            -POPENCLAW_ANDROID_VERSION_CODE="$OPENCLAW_ANDROID_VERSION_CODE" \
+            :app:assemblePlayDebug
+
+      - name: Collect APK
+        run: |
+          set -euo pipefail
+          find apps/android/app/build/outputs -name "*.apk" -print | head -20
+          mkdir -p dist
+          find apps/android/app/build/outputs -name "*.apk" -exec cp {} dist/ \;
+          ls -l dist/
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: openclaw-android-minsdk30
+          path: dist/*.apk
