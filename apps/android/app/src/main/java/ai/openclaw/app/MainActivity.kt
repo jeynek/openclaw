@@ -4,6 +4,7 @@ import ai.openclaw.app.i18n.nativeString
 import ai.openclaw.app.ui.OpenClawTheme
 import ai.openclaw.app.ui.RootScreen
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
@@ -101,6 +102,33 @@ class MainActivity : AppCompatActivity() {
     super.onStart()
     foreground = true
     initializedViewModel?.setForeground(true)
+  }
+
+  override fun onResume() {
+    super.onResume()
+    // onTopResumedActivityChanged is only guaranteed from API 31 (Android 12). On older
+    // releases the permission host must be activated from onResume or every permission
+    // request (including the unbounded onboarding prompt) waits forever.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+      updateTopResumedPermissionHost(
+        isTopResumedActivity = true,
+        activate = { permissionRequester.activate(this) },
+        deactivate = { permissionRequester.deactivate(this) },
+        refreshPermissionSurface = { initializedViewModel?.refreshNodePermissionSurface() },
+      )
+    }
+  }
+
+  override fun onPause() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+      updateTopResumedPermissionHost(
+        isTopResumedActivity = false,
+        activate = { permissionRequester.activate(this) },
+        deactivate = { permissionRequester.deactivate(this) },
+        refreshPermissionSurface = { initializedViewModel?.refreshNodePermissionSurface() },
+      )
+    }
+    super.onPause()
   }
 
   override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
